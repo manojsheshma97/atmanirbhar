@@ -1,0 +1,13 @@
+target/
+node_modules/
+.next/
+.run/
+.env
+.env.local
+*.tsbuildinfo
+.DS_Store
+.idea/
+*.iml
+.vscode/
+.claude/settings.local.json
+next-env.d.ts

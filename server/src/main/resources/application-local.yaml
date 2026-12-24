@@ -1,0 +1,5 @@
+app:
+  test-codes: true
+  admin-phone: "9000000001"
+  secure-cookies: false
+  sample-data: true

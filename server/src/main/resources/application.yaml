@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: atmanirbhar
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/atmanirbhar}
+    username: ${DB_USER:atmanirbhar}
+    password: ${DB_PASSWORD:atmanirbhar}
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 9MB
+server:
+  address: 127.0.0.1
+  port: ${PORT:8085}
+
+app:
+  # Shows the sign-in code on screen because no text message service is connected.
+  # Anyone could sign in as anyone, so this is only ever on in the local profile.
+  test-codes: false
+  # The person who checks new listings. Empty means nobody.
+  admin-phone: ${ADMIN_PHONE:}
+  secure-cookies: true
+  sample-data: false
