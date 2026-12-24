@@ -60,7 +60,7 @@ class SampleData implements ApplicationRunner {
                      Category category, City city, String locality, int price, Listings.Unit unit) {
         Listings.Listing listing = listings.add(owner, new Listings.NewListing(kind, title, description, category, city, locality, price, unit, null));
         if (live) {
-            listings.approve(listing.id());
+            listings.approve(listing.id(), listing.version());
         }
     }
 }

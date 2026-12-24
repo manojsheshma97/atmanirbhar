@@ -14,6 +14,9 @@ A website for finding local work and selling products or skills, made for people
 - **Search by voice:** say "मुझे जयपुर में सिलाई का काम चाहिए" and it finds tailoring in Jaipur, even if the listing is in English.
 - **Listen:** any listing can be read aloud, in the language it was written in.
 - **Stay safe:** an admin checks each listing before it appears. Phone numbers are shared only after the owner accepts a request.
+- **Report a problem:** anyone signed in can report a listing. The admin decides whether it stays, and the owner is never told who reported it.
+- **Edit:** changes are checked again before people see them.
+- **Delete your account:** removes your listings, photos and requests at once.
 
 This is a first version for running on your own computer. It has no real text messages or payments, so do not put it online yet.
 
@@ -48,6 +51,9 @@ flowchart LR
 - **Search in two languages:** filler words are dropped, then each remaining word must match the listing's text, or its category or city in either language.
 - **Sign-in:** codes last five minutes, work once and allow five tries. Codes and sessions are stored only as hashes.
 - **Photos:** each one is redrawn as a new JPEG, which removes hidden details such as GPS location.
+- **Edits and approval:** every edit gets a new version number. An admin can approve only the version they read, so nobody can swap the text at the last moment.
+- **Limits:** codes and sign-ins are limited per internet address. Listings, photos, requests and reports are limited per person per day. Any address sending over 600 requests a minute is turned away.
+- **Personal data:** deleting an account keeps only reports that person sent, without their name. Phone numbers and addresses held for limits are cleared within about two days.
 - **Voice:** uses the browser's own speech features. Some browsers, including Chrome, send the recording to their maker to turn it into text. If a browser has no speech input, the microphone is hidden and typing still works.
 
 ## Settings
@@ -56,6 +62,7 @@ flowchart LR
 |---|---|---|
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | local Docker database | Database connection |
 | `ADMIN_PHONE` | none | Mobile number of the person who checks listings |
+| `PROXIES` | `0` | How many of your own proxies are in front of the website and add the visitor's address to `X-Forwarded-For`. At 0, all visitors share one set of address limits |
 | `SERVER_URL` | `http://127.0.0.1:8085` | Where the website finds the server. Set it when building |
 
 The `local` profile, used by `start.sh`, turns on test codes, sample listings and the sample admin. Never use it on a public server: anyone could sign in as anyone.
@@ -63,8 +70,7 @@ The `local` profile, used by `start.sh`, turns on test codes, sample listings an
 ## Before going live
 
 - Connect a text message service for sign-in codes
-- Limit requests from each internet address
-- Let people report a listing, edit one, and delete their account
+- Set `PROXIES` to match the hosting, and check that a made-up `X-Forwarded-For` does not avoid the limits
 - Ask Hindi speakers to check the wording
 
 ## Credit

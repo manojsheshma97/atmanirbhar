@@ -24,3 +24,6 @@ app:
   admin-phone: ${ADMIN_PHONE:}
   secure-cookies: true
   sample-data: false
+  # How many of your own proxies are in front of the website and add to X-Forwarded-For.
+  # Too low makes visitors share one limit. Too high lets them fake their address and avoid limits.
+  proxies: ${PROXIES:0}

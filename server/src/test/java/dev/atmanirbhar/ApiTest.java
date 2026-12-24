@@ -27,12 +27,13 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
-@SpringBootTest(properties = {"app.test-codes=true", "app.admin-phone=9000000001"})
+@SpringBootTest(properties = {"app.test-codes=true", "app.admin-phone=9000000001", "app.proxies=1"})
 @AutoConfigureMockMvc
 class ApiTest {
     private static final String ADMIN = "9000000001";
@@ -50,10 +51,12 @@ class ApiTest {
     MockMvc mvc;
     @Autowired
     JdbcClient jdbc;
+    @Autowired
+    Limits limits;
 
     @BeforeEach
     void emptyDatabase() {
-        jdbc.sql("TRUNCATE users, login_codes, sessions, photos, listings, requests").update();
+        jdbc.sql("TRUNCATE users, login_codes, sessions, photos, listings, requests, reports, usage_counts").update();
     }
 
     // Sign-in
@@ -107,12 +110,12 @@ class ApiTest {
         assertThat(call(get("/api/listings/" + id), buyer).getStatus()).isEqualTo(404);
         assertThat(call(get("/api/listings/" + id), seller).getStatus()).isEqualTo(200);
         assertThat(call(get("/api/admin/listings"), seller).getStatus()).isEqualTo(404);
-        assertThat(call(post("/api/admin/listings/" + id + "/approve"), seller).getStatus()).isEqualTo(404);
+        assertThat(call(json(post("/api/admin/listings/" + id + "/approve"), "{\"version\":1}"), seller).getStatus()).isEqualTo(404);
         assertThat(body(call(get("/api/admin/listings"), admin))).contains("Tailor needed");
 
         approve(id, admin);
         assertThat(titles("")).containsExactly("Tailor needed");
-        call(json(post("/api/admin/listings/" + id + "/reject"), "{\"reason\":\"Not a real job\"}"), admin);
+        call(json(post("/api/admin/listings/" + id + "/reject"), "{\"version\":1,\"reason\":\"Not a real job\"}"), admin);
         assertThat(titles("")).isEmpty();
         assertThat(body(call(get("/api/me/activity"), seller))).contains("Not a real job");
     }
@@ -231,6 +234,141 @@ class ApiTest {
         assertThat(upload(picture(10, 10), null).getStatus()).isEqualTo(401);
     }
 
+    // Editing
+
+    @Test
+    void anEditedListingIsHiddenUntilThatVersionIsApproved() throws Exception {
+        Cookie seller = person(SELLER, "Sunita");
+        Cookie admin = person(ADMIN, "Admin");
+        String id = add(seller, listing("JOB", "Tailor needed", "TAILORING", "JAIPUR"));
+        approve(id, admin);
+        String changed = listing("PRODUCT", "Cook needed", "COOKING", "DELHI");
+        assertThat(call(json(put("/api/listings/" + id), changed), person(BUYER, "Ravi")).getStatus()).isEqualTo(404);
+        assertThat(errorCode(call(json(put("/api/listings/" + id), changed.replace("Good work", "Call 9876543210")), seller))).isEqualTo("phone_in_text");
+        assertThat(titles("")).containsExactly("Tailor needed");
+
+        MockHttpServletResponse edited = call(json(put("/api/listings/" + id), changed), seller);
+        assertThat((String) JsonPath.read(body(edited), "$.kind")).isEqualTo("JOB");
+        assertThat(titles("")).isEmpty();
+        assertThat(errorCode(call(json(post("/api/admin/listings/" + id + "/approve"), "{\"version\":1}"), admin))).isEqualTo("already_changed");
+        approve(id, 2, admin);
+        assertThat(titles("cook delhi")).containsExactly("Cook needed");
+        assertThat(titles("tailor")).isEmpty();
+
+        call(post("/api/listings/" + id + "/close"), seller);
+        assertThat(errorCode(call(json(put("/api/listings/" + id), changed), seller))).isEqualTo("already_changed");
+    }
+
+    @Test
+    void aRejectedListingCanBeFixedAndChangingThePhotoDeletesTheOldOne() throws Exception {
+        Cookie seller = person(SELLER, "Sunita");
+        Cookie admin = person(ADMIN, "Admin");
+        String first = JsonPath.read(body(upload(picture(20, 20), seller)), "$.id");
+        String input = listing("PRODUCT", "Bags", "HANDICRAFT", "JAIPUR");
+        String id = add(seller, input.replace("}", ",\"photoId\":\"" + first + "\"}"));
+        call(json(post("/api/admin/listings/" + id + "/reject"), "{\"version\":1,\"reason\":\"Blurry photo\"}"), admin);
+
+        String second = JsonPath.read(body(upload(picture(30, 30), seller)), "$.id");
+        MockHttpServletResponse edited = call(json(put("/api/listings/" + id), input.replace("}", ",\"photoId\":\"" + second + "\"}")), seller);
+        assertThat(body(edited)).contains("PENDING").doesNotContain("Blurry photo");
+        assertThat(jdbc.sql("SELECT id::text FROM photos").query(String.class).list()).containsExactly(second);
+    }
+
+    // Reports
+
+    @Test
+    void reportsGoToTheAdminAndDoNotHideTheListing() throws Exception {
+        Cookie seller = person(SELLER, "Sunita");
+        Cookie buyer = person(BUYER, "Ravi");
+        Cookie admin = person(ADMIN, "Admin");
+        String id = add(seller, listing("JOB", "Easy money", "OTHER", "DELHI"));
+        String path = "/api/listings/" + id + "/reports";
+        assertThat(call(json(post(path), "{\"reason\":\"MONEY\"}"), buyer).getStatus()).isEqualTo(404); // not live yet
+        approve(id, admin);
+
+        assertThat(call(json(post(path), "{\"reason\":\"MONEY\"}"), null).getStatus()).isEqualTo(401);
+        assertThat(call(json(post(path), "{\"reason\":\"NONSENSE\"}"), buyer).getStatus()).isEqualTo(400);
+        assertThat(errorCode(call(json(post(path), "{\"reason\":\"MONEY\"}"), seller))).isEqualTo("own_listing");
+        assertThat(call(json(post(path), "{\"reason\":\"MONEY\"}"), buyer).getStatus()).isEqualTo(201);
+        assertThat(errorCode(call(json(post(path), "{\"reason\":\"FAKE\"}"), buyer))).isEqualTo("already_reported");
+
+        assertThat(titles("")).containsExactly("Easy money");
+        assertThat(body(call(get("/api/me/activity"), seller))).doesNotContain("MONEY"); // the owner is not told
+        String queue = body(call(get("/api/admin/listings"), admin));
+        assertThat((String) JsonPath.read(queue, "$.reported[0].reports[0].reason")).isEqualTo("MONEY");
+        assertThat(queue).doesNotContain(BUYER);
+
+        assertThat(call(post("/api/admin/listings/" + id + "/dismiss-reports"), buyer).getStatus()).isEqualTo(404);
+        call(post("/api/admin/listings/" + id + "/dismiss-reports"), admin);
+        assertThat((List<?>) JsonPath.read(body(call(get("/api/admin/listings"), admin)), "$.reported")).isEmpty();
+        assertThat(titles("")).containsExactly("Easy money");
+    }
+
+    // Deleting an account
+
+    @Test
+    void deletingAnAccountRemovesEverythingAboutThatPersonOnly() throws Exception {
+        Cookie seller = person(SELLER, "Sunita");
+        Cookie buyer = person(BUYER, "Ravi");
+        Cookie admin = person(ADMIN, "Admin");
+        String photo = JsonPath.read(body(upload(picture(20, 20), seller)), "$.id");
+        String mine = add(seller, listing("PRODUCT", "Bags", "HANDICRAFT", "JAIPUR").replace("}", ",\"photoId\":\"" + photo + "\"}"));
+        String theirs = add(buyer, listing("JOB", "Driver needed", "DRIVING", "DELHI"));
+        approve(mine, admin);
+        approve(theirs, admin);
+        call(json(post("/api/listings/" + mine + "/requests"), "{\"message\":\"\"}"), buyer);
+        call(json(post("/api/listings/" + theirs + "/requests"), "{\"message\":\"\"}"), seller);
+        call(json(post("/api/listings/" + theirs + "/reports"), "{\"reason\":\"FAKE\"}"), seller);
+
+        assertThat(call(delete("/api/me"), null).getStatus()).isEqualTo(401);
+        assertThat(call(delete("/api/me"), seller).getStatus()).isEqualTo(204);
+
+        assertThat(call(get("/api/me"), seller).getStatus()).isEqualTo(204);
+        assertThat(titles("")).containsExactly("Driver needed");
+        assertThat(count("photos")).isZero();
+        assertThat(count("requests")).isZero();
+        assertThat(count("reports")).isEqualTo(1); // the admin still needs to see it
+        assertThat(jdbc.sql("SELECT phone FROM users").query(String.class).list()).containsExactlyInAnyOrder(BUYER, ADMIN);
+        assertThat(call(get("/api/me"), buyer).getStatus()).isEqualTo(200);
+    }
+
+    // Limits
+
+    @Test
+    void actionsAreLimitedPerPersonAndRecover() throws Exception {
+        Cookie buyer = person(BUYER, "Ravi");
+        String path = "/api/listings/" + java.util.UUID.randomUUID() + "/reports";
+        for (int i = 0; i < 20; i++) { // tries count even when they fail
+            assertThat(call(json(post(path), "{\"reason\":\"FAKE\"}"), buyer).getStatus()).isEqualTo(404);
+        }
+        assertThat(errorCode(call(json(post(path), "{\"reason\":\"FAKE\"}"), buyer))).isEqualTo("too_many");
+        assertThat(call(json(post(path), "{\"reason\":\"FAKE\"}"), person(SELLER, "Sunita")).getStatus()).isEqualTo(404);
+        jdbc.sql("UPDATE usage_counts SET window_start = now() - interval '1 day'").update();
+        assertThat(call(json(post(path), "{\"reason\":\"FAKE\"}"), buyer).getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    void signInCodesAreLimitedPerAddressAndTheAddressCannotBeFaked() throws Exception {
+        for (int i = 0; i < 31; i++) {
+            var request = json(post("/api/sign-in/code"), "{\"phone\":\"98000000" + (10 + i) + "\"}")
+                    .header("X-Forwarded-For", "10.0.0." + i + ", 203.0.113.7"); // the visitor made up the first one
+            assertThat(call(request, null).getStatus()).isEqualTo(i < 30 ? 200 : 429);
+        }
+        var elsewhere = json(post("/api/sign-in/code"), "{\"phone\":\"9800000099\"}").header("X-Forwarded-For", "203.0.113.8");
+        assertThat(call(elsewhere, null).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void oldPhoneNumbersAndAddressesAreForgotten() throws Exception {
+        person(BUYER, "Ravi");
+        limits.forgetOldRecords();
+        assertThat(count("login_codes") + count("usage_counts")).isEqualTo(3); // still needed today
+        jdbc.sql("UPDATE login_codes SET day = current_date - 1").update();
+        jdbc.sql("UPDATE usage_counts SET window_start = now() - interval '2 days'").update();
+        limits.forgetOldRecords();
+        assertThat(count("login_codes") + count("usage_counts")).isZero();
+    }
+
     // Helpers
 
     /** A PNG with extra text after the end, standing in for hidden details. */
@@ -263,7 +401,15 @@ class ApiTest {
     }
 
     private void approve(String id, Cookie admin) throws Exception {
-        assertThat(call(post("/api/admin/listings/" + id + "/approve"), admin).getStatus()).isEqualTo(204);
+        approve(id, 1, admin);
+    }
+
+    private void approve(String id, int version, Cookie admin) throws Exception {
+        assertThat(call(json(post("/api/admin/listings/" + id + "/approve"), "{\"version\":" + version + "}"), admin).getStatus()).isEqualTo(204);
+    }
+
+    private int count(String table) {
+        return jdbc.sql("SELECT count(*) FROM " + table).query(Integer.class).single();
     }
 
     private List<String> titles(String query) throws Exception {

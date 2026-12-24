@@ -9,11 +9,15 @@ export type Me = { phone: string; name: string | null; admin: boolean };
 export type Listing = {
   id: string; ownerName: string; kind: Kind; title: string; description: string; category: string; city: string;
   locality: string; price: number; unit: Unit; photoId: string | null;
-  status: "PENDING" | "LIVE" | "REJECTED" | "CLOSED"; rejectReason: string | null; postedOn: string;
+  status: "PENDING" | "LIVE" | "REJECTED" | "CLOSED"; rejectReason: string | null; version: number; postedOn: string;
 };
 type RequestStatus = "SENT" | "ACCEPTED" | "DECLINED";
 export type Received = { id: string; listingId: string; name: string; message: string; status: RequestStatus; phone: string | null };
 export type Sent = { id: string; listingId: string; title: string; kind: Kind; name: string; status: RequestStatus; phone: string | null };
+export const REASONS = ["MONEY", "FAKE", "WRONG", "UNSAFE", "OTHER"] as const;
+export type Reason = (typeof REASONS)[number];
+export type ReviewItem = { listing: Listing; reports: { reason: Reason; count: number }[] };
+export type ReviewQueue = { pending: ReviewItem[]; reported: ReviewItem[] };
 export type Activity = { listings: Listing[]; received: Received[]; sent: Sent[] };
 
 /** `code` is a key in the error list in words.ts. */

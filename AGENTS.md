@@ -10,6 +10,10 @@ Local jobs and selling in Hindi and English. Spring Boot 4.2 with plain SQL thro
 ## Rules that keep people safe
 - A phone number leaves the server only for its owner, or in a request with status `ACCEPTED`. `ApiTest` checks this.
 - New listings start as `PENDING`. Only an admin makes them `LIVE`.
+- An edit sets a listing back to `PENDING` and raises `version`. Approving and rejecting need the version the admin read.
+- Reports never hide a listing by themselves, and the owner must not learn who reported it.
+- Call `Limits.count` in the controller, before the action and outside any transaction, so failed tries count.
+- Next.js passes on `X-Forwarded-For` as the visitor sent it. Only `ClientAddress` may read it.
 - Public text cannot contain a phone number (`Text.hasPhoneNumber`).
 - `app.test-codes` returns the sign-in code to the browser. Keep it off outside the `local` profile and tests.
 - `Accounts.signIn` must not be transactional, or wrong guesses stop being counted.
@@ -21,6 +25,7 @@ Local jobs and selling in Hindi and English. Spring Boot 4.2 with plain SQL thro
 - Categories and cities are defined once, in `Category.java` and `City.java`. A new category also needs an icon in `web/components/ui.tsx`.
 - Never translate or change what a person wrote.
 - Voice is an extra: everything must also work by typing and tapping.
+- To try things without touching the local data, create another database and start with `DB_URL=… ./start.sh`.
 - Once a migration is pushed, do not edit it. Add a new one.
 - Design: Apple style, system font, one green accent, rounded cards without borders, 44px touch targets, 375px wide, light and dark.
 

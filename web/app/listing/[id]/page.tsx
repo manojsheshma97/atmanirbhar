@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useApp } from "@/components/AppProvider";
 import { RejectForm } from "@/components/RejectForm";
+import { ReportForm } from "@/components/ReportForm";
 import { NeedsAccount } from "@/components/SignIn";
 import { FormError, Loading, Picture, Problem, useListingText } from "@/components/ui";
 import { ListenButton, MicButton } from "@/components/Voice";
@@ -43,11 +44,22 @@ export default function ListingPage() {
       <p className="description" lang={languageOf(listing.description)}>{listing.description}</p>
       <p className="muted small-text">{t("postedBy")}: {listing.ownerName} · {t("postedOn")}: {listing.postedOn}</p>
       {listing.status !== "LIVE" && <p className="notice">{t(listing.status)}{listing.rejectReason && ` · ${listing.rejectReason}`}</p>}
-      {mine ? <p className="notice">{t("yourListing")}</p> : listing.status === "LIVE" && <AskForm listing={listing} />}
+      {mine ? <MyListing listing={listing} /> : listing.status === "LIVE" && <AskForm listing={listing} />}
+      {!mine && listing.status === "LIVE" && <ReportForm id={listing.id} />}
       {me?.admin && listing.status === "LIVE" && (
-        <RejectForm id={listing.id} label="takeDown" onDone={reload} />
+        <RejectForm listing={listing} label="takeDown" onDone={reload} />
       )}
     </article>
+  );
+}
+
+function MyListing({ listing }: { listing: Listing }) {
+  const { t } = useApp();
+  return (
+    <>
+      <p className="notice">{t("yourListing")}</p>
+      {listing.status !== "CLOSED" && <Link className="button quiet" href={`/edit/${listing.id}`}>{t("edit")}</Link>}
+    </>
   );
 }
 

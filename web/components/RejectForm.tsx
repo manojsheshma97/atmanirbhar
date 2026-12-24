@@ -1,10 +1,10 @@
 "use client";
 import { useId, useState, type FormEvent } from "react";
-import { api, errorCode } from "@/lib/api";
+import { api, errorCode, type Listing } from "@/lib/api";
 import { useApp } from "./AppProvider";
 import { FormError } from "./ui";
 
-export function RejectForm({ id, label, onDone }: { id: string; label: "reject" | "takeDown"; onDone: () => void }) {
+export function RejectForm({ listing, label, onDone }: { listing: Listing; label: "reject" | "takeDown"; onDone: () => void }) {
   const { t } = useApp();
   const field = useId();
   const [open, setOpen] = useState(false);
@@ -14,7 +14,7 @@ export function RejectForm({ id, label, onDone }: { id: string; label: "reject" 
   async function submit(event: FormEvent) {
     event.preventDefault();
     try {
-      await api(`/admin/listings/${id}/reject`, { method: "POST", body: { reason } });
+      await api(`/admin/listings/${listing.id}/reject`, { method: "POST", body: { version: listing.version, reason } });
       setOpen(false);
       onDone();
     } catch (error) {

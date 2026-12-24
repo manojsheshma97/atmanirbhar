@@ -85,6 +85,7 @@ function MyActivity() {
           {data.listings.map((listing) => (
             <ListingCard key={listing.id} listing={listing}>
               <span className="badge">{t(listing.status)}</span>
+              {listing.status !== "CLOSED" && <Link className="button quiet small" href={`/edit/${listing.id}`}>{t("edit")}</Link>}
               {(listing.status === "LIVE" || listing.status === "PENDING") && (
                 <button className="button quiet small" onClick={() => window.confirm(t("confirmClose")) && act(`/listings/${listing.id}/close`)}>
                   {t("close")}
@@ -99,7 +100,39 @@ function MyActivity() {
         await api("/sign-out", { method: "POST" }).catch(() => null);
         await refreshMe();
       }}>{t("signOut")}</button>
+      <DeleteAccount />
     </>
+  );
+}
+
+function DeleteAccount() {
+  const { t, refreshMe } = useApp();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function remove() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api("/me", { method: "DELETE" });
+      await refreshMe(); // signed out now, so this page shows sign-in
+    } catch (error) {
+      setProblem(errorCode(error));
+      setBusy(false);
+    }
+  }
+
+  if (!open) return <button className="button plain wide delete-link" onClick={() => setOpen(true)}>{t("deleteAccount")}</button>;
+  return (
+    <section className="card form" role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-hint">
+      <h2 id="delete-title">{t("deleteTitle")}</h2>
+      <p id="delete-hint">{t("deleteHint")}</p>
+      <ListenButton name={t("deleteTitle")} parts={[t("deleteTitle"), t("deleteHint")]} />
+      <FormError code={problem} />
+      <button autoFocus className="button quiet wide" onClick={() => setOpen(false)}>{t("cancel")}</button>
+      <button className="button danger wide" disabled={busy} onClick={remove}>{t("deleteYes")}</button>
+    </section>
   );
 }
 

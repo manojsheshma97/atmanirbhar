@@ -80,7 +80,6 @@ public class Accounts {
             throw ApiException.badRequest("code_expired");
         }
         jdbc.sql("INSERT INTO users (phone) VALUES (:phone) ON CONFLICT (phone) DO NOTHING").param("phone", phone).update();
-        jdbc.sql("DELETE FROM sessions WHERE expires_at < now()").update();
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -130,6 +129,11 @@ public class Accounts {
             throw ApiException.badRequest("phone_in_text");
         }
         jdbc.sql("UPDATE users SET name = :name WHERE id = :id").param("name", name.strip()).param("id", user.id()).update();
+    }
+
+    /** Also removes their listings, photos, requests and sessions, and requests other people sent to them. */
+    void delete(User user) {
+        jdbc.sql("DELETE FROM users WHERE id = :id").param("id", user.id()).update();
     }
 
     static String phone(String raw) {
