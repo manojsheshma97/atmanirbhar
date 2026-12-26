@@ -32,6 +32,10 @@ Open <http://127.0.0.1:3100>. Stop it with `./stop.sh`. Your data is kept.
 
 Sign in with any 10-digit mobile number that starts with 6 to 9. The code is shown on screen because no text message is sent. The database starts with made-up listings, and `9000000001` is the admin who checks new ones.
 
+The **Developer** page at <http://127.0.0.1:3100/developer.html> shows how it works and how well search does.
+
+![Architecture](web/public/architecture.svg)
+
 ## Test
 
 ```sh

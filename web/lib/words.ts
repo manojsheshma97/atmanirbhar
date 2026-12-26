@@ -3,6 +3,7 @@ export type Lang = "en" | "hi";
 /** Every word the app shows, in English and Hindi. */
 const words = {
   appName: ["Atmanirbhar", "आत्मनिर्भर"],
+  developer: ["How it works, for developers", "यह कैसे काम करता है (डेवलपर के लिए)"],
   home: ["Home", "होम"],
   jobs: ["Jobs", "काम"],
   shop: ["Shop", "बाज़ार"],

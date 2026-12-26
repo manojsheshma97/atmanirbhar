@@ -37,7 +37,10 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
-      <main>{children}</main>
+      <main>
+        {children}
+        {path === "/" && <p className="center"><a href="/developer.html" className="button plain small">{t("developer")}</a></p>}
+      </main>
     </>
   );
 }

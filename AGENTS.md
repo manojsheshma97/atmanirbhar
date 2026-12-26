@@ -32,3 +32,4 @@ Local jobs and selling in Hindi and English. Spring Boot 4.2 with plain SQL thro
 ## Do not
 - Copy code from the 2021 Atmanirbhar repo. It has no licence.
 - Add real payments, text messages or AR unless asked.
+- The Developer page (`web/public/developer.html`) shows measured numbers from `docs/measure.py`. Change them only by measuring again.
