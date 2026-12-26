@@ -1,4 +1,4 @@
-name: atmanirbhar-v2
+name: atmanirbhar
 services:
   postgres:
     image: postgres:15
