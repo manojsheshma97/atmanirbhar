@@ -18,7 +18,7 @@ A website for finding local work and selling products or skills, made for people
 - **Edit:** changes are checked again before people see them.
 - **Delete your account:** removes your listings, photos and requests at once.
 
-This is a first version for running on your own computer. It has no real text messages or payments, so do not put it online yet.
+It is made to run on your own computer. It has no real text messages or payments, so do not put it online yet.
 
 ## Start
 
